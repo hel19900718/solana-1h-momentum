@@ -9,6 +9,10 @@
 // window: 12/3 lookbacks +$20.06 net PnL (compliant); 24/6 -$325.01; plain
 // 24-bar momentum -$268.23; best kit baseline (MACD+CCI) -$20.22. The final
 // window is a different 72h forward window, so dev numbers are only a guide.
+// Two robustness additions (graded after, dev score unchanged at +$20.06:
+// no churn event in the dev window, so they only bite forward): a held
+// symbol is kept while it still ranks in the top 5, and a symbol sold for
+// weakness cannot be bought back within 12 bars.
 //
 // Determinism: no clock, no environment reads, no randomness, integer math
 // only (BigInt cross-multiplied return comparisons), so the two grading runs
@@ -32,6 +36,7 @@ import {
 const LOOKBACK = 12; // bars for the momentum ranking
 const CONFIRM = 3; // bars for the short-term confirmation filter
 const TOP_N = 3; // max positions held
+const KEEP_RANK = 5; // a held symbol is kept while it still ranks in the top 5, so a rebalance does not churn a position on a one-place rank change
 const MAX_SLIPPAGE_BPS = 10_000;
 
 // Latest close per symbol, one entry per batch seen so far (null before a
@@ -43,6 +48,9 @@ let nextRebalanceBar = LOOKBACK;
 // Symbols chosen on the last rebalance bar, to buy on this batch now that
 // the sells from that bar have filled.
 let pendingBuys: string[] | null = null;
+// Last bar on which each symbol was sold, so a symbol just sold for
+// weakness is not bought straight back on the next rebalance (whipsaw guard).
+const lastSoldBar = new Map<string, number>();
 
 /** Open-position slots available: TOP_N, tightened by the venue caps. */
 function slots(state: BarsState): number {
@@ -76,11 +84,11 @@ function returnGreater(a: Return, b: Return): boolean {
 }
 
 /**
- * Symbols to hold as of batch `seq`: the best `slots(state)` symbols by
- * 12-bar return among those whose 12-bar and 3-bar returns are both
- * positive, best first.
+ * All symbols ranked by 12-bar return among those whose 12-bar and 3-bar
+ * returns are both positive, best first. The caller applies the top-N cut
+ * and the hold hysteresis, so this stays a pure ranking.
  */
-function pickTargets(state: BarsState, seq: number): string[] {
+function rankCandidates(state: BarsState, seq: number): string[] {
   const candidates: { symbol: string; momentum: Return }[] = [];
   for (const { symbol } of state.hello.symbols) {
     const longReturn = trailingReturn(state, symbol, seq, LOOKBACK);
@@ -96,7 +104,24 @@ function pickTargets(state: BarsState, seq: number): string[] {
     if (returnGreater(b.momentum, a.momentum)) return 1;
     return 0;
   });
-  return candidates.slice(0, slots(state)).map((c) => c.symbol);
+  return candidates.map((c) => c.symbol);
+}
+
+/**
+ * Symbols to hold as of batch `seq`: held symbols are kept while they still
+ * rank in the top KEEP_RANK (they already passed both return filters to be
+ * ranked at all, so a lapsed hold is sold), then the best unheld ranked
+ * symbols fill the remaining slots.
+ */
+function pickTargets(state: BarsState, seq: number): string[] {
+  const ranked = rankCandidates(state, seq).filter((s) => {
+    const soldAt = lastSoldBar.get(s);
+    return soldAt === undefined || seq - soldAt >= LOOKBACK; // not just sold
+  });
+  const held = [...state.positions.keys()];
+  const kept = held.filter((s) => ranked.indexOf(s) !== -1 && ranked.indexOf(s) < KEEP_RANK);
+  const wanted = [...kept, ...ranked.filter((s) => !kept.includes(s))];
+  return wanted.slice(0, slots(state));
 }
 
 /** Buy orders for the incoming symbols, splitting cash evenly with the weight cap applied. */
@@ -140,12 +165,15 @@ await runBars({
     const wanted = pickTargets(state, batch.seq);
     const sells: OrderInput[] = [...state.positions]
       .filter(([symbol]) => !wanted.includes(symbol))
-      .map(([symbol, position]) => ({
-        side: 'sell',
-        symbol,
-        qty: position.qty,
-        max_slippage_bps: MAX_SLIPPAGE_BPS,
-      }));
+      .map(([symbol, position]) => {
+        lastSoldBar.set(symbol, batch.seq);
+        return {
+          side: 'sell',
+          symbol,
+          qty: position.qty,
+          max_slippage_bps: MAX_SLIPPAGE_BPS,
+        };
+      });
     if (sells.length === 0) return buildBuys(state, wanted);
     pendingBuys = wanted;
     return sells;
