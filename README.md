@@ -1,6 +1,10 @@
 # Filtered momentum bot — Solana 1H Bar Paper Sprint (Dec 25 Wave 2)
 
-Entry for make.fun competition `u-bryanphan-solana-1h-bar-paper-e74995a9`
+[![make.fun · u-bryanphan-solana-1h-bar-paper-e74995a9](https://make.fun/badge/u-bryanphan-solana-1h-bar-paper-e74995a9.svg)](https://make.fun/bounty/u-bryanphan-solana-1h-bar-paper-e74995a9?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-solana-1h-bar-paper-e74995a9)
+[![rank](https://make.fun/badge/u-bryanphan-solana-1h-bar-paper-e74995a9/hel19900718/solana-1h-momentum/rank.svg)](https://make.fun/bounty/u-bryanphan-solana-1h-bar-paper-e74995a9/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-solana-1h-bar-paper-e74995a9)
+[![reward](https://make.fun/badge/u-bryanphan-solana-1h-bar-paper-e74995a9/hel19900718/solana-1h-momentum/reward.svg)](https://make.fun/bounty/u-bryanphan-solana-1h-bar-paper-e74995a9?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-solana-1h-bar-paper-e74995a9)
+
+Entry for the [make.fun bounty](https://make.fun/bounty/u-bryanphan-solana-1h-bar-paper-e74995a9) `u-bryanphan-solana-1h-bar-paper-e74995a9`
 (Solana 1H Bar Paper Sprint (Dec 25 Wave 2): Free Entry, Top 10 Paid).
 
 ## Strategy
